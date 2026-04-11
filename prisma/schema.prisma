@@ -1,0 +1,112 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model EmailAnalysis {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  emailContent    String
+  senderEmail     String?
+  subject         String?
+  phishingScore   Float    // 0-100
+  riskCategory    String   // "Safe", "Suspicious", "Malicious"
+  suspiciousKeywords String?
+  analysisResult  String   // JSON string with detailed analysis
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  urls            SuspiciousURL[]
+}
+
+model SuspiciousURL {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  url            String
+  domain         String
+  isSuspicious   Boolean
+  threatType     String?
+  reputation     Int?     // 0-100
+  source         String   // "VirusTotal", "PhishTank", "Internal"
+  analysisId     String   @db.ObjectId
+  createdAt      DateTime @default(now())
+  
+  analysis       EmailAnalysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+}
+
+model PhishingCampaign {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  template    String   // Email template
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  results     CampaignResult[]
+}
+
+model CampaignResult {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  email       String
+  sentAt      DateTime @default(now())
+  clickedAt   DateTime?
+  openedAt    DateTime?
+  reportedAt  DateTime?
+  campaignId  String   @db.ObjectId
+  createdAt   DateTime @default(now())
+  
+  campaign    PhishingCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  posts     Post[]
+}
+
+model Post {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  title     String
+  content   String?
+  published Boolean  @default(false)
+  authorId  String   @db.ObjectId
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  author    User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model SecurityTip {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  title       String
+  content     String
+  category    String   // "EMAIL_VERIFICATION", "CONTENT_ANALYSIS", "LINK_SAFETY", etc.
+  difficulty  String   // "BEGINNER", "INTERMEDIATE", "ADVANCED"
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SystemStats {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  date                DateTime @unique
+  totalEmailsAnalyzed Int      @default(0)
+  phishingDetected    Int      @default(0)
+  campaignsSent       Int      @default(0)
+  usersTrained        Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
